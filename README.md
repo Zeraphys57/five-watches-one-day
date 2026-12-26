@@ -6,6 +6,6 @@ Plain HTML, CSS and JavaScript, no build step. To open it on your computer you n
 
 - The watches are 3D models rendered in Blender from every side (`situs/putar.js`); a WebGL2 shader makes the angles in between from the motion of the pixels (`situs/alir.js`).
 - Hands, dates and shadows are drawn by the page, so that they always tell the time (`situs/jam.js`).
-- The typeface is Bahnschrift, which comes with Windows. Without it the page uses a system font.
+- The typeface is Bahnschrift where Windows brings it, otherwise D-DIN by Datto (SIL Open Font License, `situs/aset/huruf/OFL-1.1.txt`).
 
 Sample site by Bryan Jacquellino. Not affiliated with Patek Philippe, Rolex, Bvlgari, Seiko, Richard Mille or McLaren; their names and designs belong to them.

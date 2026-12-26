@@ -4,7 +4,6 @@ import { turning, melt } from './putar.js'
 const $ = (q) => document.querySelector(q), rad = Math.PI / 180, HOUR = 3600e3
 const day = $('#day'), canvas = $('#watch'), ctx = canvas.getContext('2d', { alpha: false }), readout = $('#clock time'), button = $('#loupe'), nav = [...document.querySelectorAll('nav button')]
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const WAITS = ['rm']; document.querySelectorAll([...WAITS.flatMap((w) => [`[value="${w}"]`, `[data-pick="${w}"]`]), '[data-at="last"]', '[data-at="behind"]'].join()).forEach((el) => el.remove())      // SEMENTARA: until its pictures are there
 
 // from: the hour at which the watch has taken over; the minute hand brings it in during the hour before. opening: how far one can look in at the dial,
 // mm from its middle, and how high that edge stands above it; behind: the same for the window in the back. high: mm above the dial.
@@ -15,7 +14,7 @@ const WATCHES = [
   { id: 'serpenti', label: 'Bvlgari Serpenti Tubogas', from: 17, beats: 1, ring: '#f1c7ab', opening: [5.6, 1.2], turns: [], high: { hour: 0, minute: 0.27 } },
   { id: 'samurai', label: 'Seiko King Samurai SRPE35', from: 21, beats: 6, ring: '#f0dcae', opening: [15.6, 2.6], turns: [], magnifier: true, high: { hour: 0.8, minute: 1.05, second: 1.3, date: -0.5 } },
   { id: 'rm', label: 'Richard Mille RM 11-03 McLaren', last: true, beats: 8, ring: '#ffb98a', opening: [11.8, 1.8], behind: [12.2, 1.2], hang: 0, turns: [], high: { second: -0.4, hour: 0, minute: 0.3, chrono: 0.6, date: -1.5, month: -1.7 } },
-].filter((w) => !WAITS.includes(w.id))
+]
 await Promise.all(WATCHES.map(async (w) => {
   Object.assign(w, { aside: 0 }, await (await fetch(`aset/${w.id}/jam.json`)).json(), { angle: 0, own: 0, speed: 0, still: 1, glide: null, seen: 0, swing: 0, push: 0 })
   w.side = turning(`aset/${w.id}`, w, () => wake())
@@ -171,7 +170,7 @@ function watch(c, w, t, at, zoom, close, dt) {
 }
 
 // ---- the box: every watch on its cushion, at the time of now. One that is taken out comes close, and then its minute hand goes round once and opens its own world.
-const pick = { w: null, u: 0, to: 0, from: 0 }     // u: 0 in the box, 1 close by, 2 out of it
+const pick = { w: null, u: 0, to: 0, from: 0, gap: null }     // u: 0 in the box, 1 close by, 2 out of it; gap: how far its hands were from the time now when it went in out of the day
 let closing = 0, lead = 0                          // how far the box has come in after the day; how near the last watch still is in it: 1 as in its own world, 0 on its cushion
 const sector = (c, x, y, from, part) => { c.beginPath(); c.moveTo(x, y); c.arc(x, y, W + H, (from - 90) * rad, (from - 90 + 360 * part) * rad); c.closePath(); c.clip() }
 function inBox(c, time, who, u, turned) {          // who: the watch that is near, by u
@@ -182,15 +181,16 @@ function inBox(c, time, who, u, turned) {          // who: the watch that is nea
   for (const w of WATCHES) {
     const { at, unit } = chest.watches[w.id], t = time(w)
     if (Math.abs(x + at * z - W / 2) > W / 2 + 30 * z) continue
-    if (w === who) t.minute += turned
+    if (w === who) { t.minute += turned; t.hour += lag() }
     c.save(); c.translate(x + at * z, y); c.scale(z * unit, z * unit)
     for (const [of, n, b] of printed(w, t)) { const ink = picture(`${w.id}/${of}/tinta-${n}`); if (ink) { c.globalCompositeOperation = 'multiply'; c.drawImage(ink, b[0], -b[3], b[2] - b[0], b[3] - b[1]); c.globalCompositeOperation = 'source-over' } }
     hands(c, w, t, false); c.restore()
   }
 }
+const lag = () => (pick.gap?.hour ?? 0) * smooth(pick.u - 1)
 function take(w) {
   if (pick.w || closing < 1 || lead) return
-  Object.assign(pick, { w, u: 0, to: 2, from: target }); w.own = w.angle = 0; w.glide = null
+  Object.assign(pick, { w, u: 0, to: 2, from: target, gap: null }); w.own = w.angle = 0; w.glide = null
   w.side.want(1); wake()
 }
 function putBack() {
@@ -201,8 +201,8 @@ function putBack() {
 }
 function moves(dt) {                               // true while a watch is on its way out of the box or back
   if (Math.abs(slide - pan) > 0.05) { pan += (slide - pan) * (calm.matches ? 1 : 1 - Math.exp(-dt * 10)); spread() } else pan = slide
-  if (!pick.w || pick.u === pick.to) return pan !== slide
-  if (!pick.to && pick.u === 2 && pick.w.glide) return true      // it faces the front first, or two of it are seen at once
+  if (!pick.w || pick.u === pick.to || jump) return pan !== slide
+  if (!pick.to && pick.u === 2 && (pick.w.glide || !picture('kotak/utuh') || !picture(`kotak/${pick.w.id}-${view}`))) return true      // it faces the front first, or two of it are seen at once
   const there = picture(`${pick.w.id}/${view}`) && picture(`${pick.w.id}/jarum`), out = pick.to > pick.u, by = calm.matches ? 2 : dt / (pick.u < 1 || !out && pick.u === 1 ? 1.05 : 0.85)
   pick.u = out ? Math.min(there ? 2 : 1, pick.u + by) : Math.max(0, pick.u - by)      // not before its own world is there
   if (pick.u === 2) { pick.w.side.want(2); canvas.focus({ preventScroll: true }) }
@@ -237,19 +237,23 @@ let jump = null                                    // old: that picture; from: w
 function leap(to) {
   if (Math.abs(to - along) < 1 && !pick.w) return
   if (stuck) button.click()
-  if (!calm.matches && canvas.classList.contains('ready')) {
+  const there = () => scrollTo({ top: to / END * (day.offsetHeight - innerHeight), behavior: 'instant' })
+  if (to === END && closing === 1 && !pick.w) return there()      // it is there already, close by
+  const at = scene(), into = to === END && !closing && !at.next && !pick.w && !jump ? at.w : null, near = to === END ? into ?? (at.part > 0.5 ? at.next : at.w) : null      // near: the watch from which the box is seen first; while two of them share the screen the hand opens it
+  if (!into && !calm.matches && canvas.classList.contains('ready')) {
     const old = document.createElement('canvas'), top = pick.u > 1 ? pick.w : closing ? null : scene().w, d = new Date(Date.now() + (pick.w || closing ? 0 : shown) * HOUR)
     old.width = W; old.height = H; old.getContext('2d').drawImage(canvas, 0, 0)
     jump = { old, from: (d.getMinutes() * 6 + d.getSeconds() / 10) % 360, w: top && flat(top) && Math.round(top.angle / 180) % 2 === 0 ? top : null, name: document.body.dataset.watch, film: [...films].find(([, b]) => b.style.visibility)?.[0], t: 0, s: 0 }
   }
-  for (const w of WATCHES) { w.own = 0; w.glide = null }
-  Object.assign(pick, { w: null, u: 0, to: 0 })
-  scrollTo({ top: to / END * (day.offsetHeight - innerHeight), behavior: 'instant' }); scrolled(); along = target; wake()
+  for (const w of WATCHES) { w.own = w === into ? w.angle : 0; w.glide = null }
+  Object.assign(pick, { w: near, u: into ? 2 : near ? 1 : 0, to: 0, focus: false, gap: into && { minute: ((shown % 1) + 1) % 1 * 360, hour: ((shown * 30 + 540) % 360 + 360) % 360 - 180 } })
+  if (near) { pan = slide = Math.min(room, Math.max(-room, chest.watches[near.id].mid)); spread(); home(near) }      // to the box: the watch that is there goes in, seen from close by, and then all of them are
+  there(); scrolled(); along = target; pick.from = target; wake()
 }
 function leaping(dt) {                             // true while the hand is on its way; it waits until what it opens is there
   if (!jump) return false
   const { w } = scene()
-  if (closing === 1 ? picture('kotak/utuh') : picture(`${w.id}/${view}`) && picture(`${w.id}/jarum`)) jump.t += dt / 1.15
+  if (closing === 1 ? picture('kotak/utuh') && (!pick.w || picture(`kotak/${pick.w.id}-${view}`)) : picture(`${w.id}/${view}`) && picture(`${w.id}/jarum`)) jump.t += dt / 1.15
   if (jump.t >= 1) jump = null; else jump.s = smooth(jump.t)
   return true
 }
@@ -275,14 +279,14 @@ function draw(force, dt = 0.016) {
     watch(ctx, coming, t, [cx, cy], scale, false, dt)
     ctx.restore()
   }
+  const spin = (360 + (pick.gap?.minute ?? 0)) * smooth(pick.u - 1), its = pick.w && spin > (630 - real(pick.w).minute) % 360      // its: the words stand in the world of the watch that is out
   if (closing) {                                    // and once more, after the day, the box
-    const spin = 360 * smooth(pick.u - 1)
     ctx.save(); if (closing < 1) sector(ctx, cx, cy, real(w).minute, sweep / 360)
     if (pick.u < 2) inBox(ctx, real, pick.w ?? w, pick.w ? pick.u : lead, pick.w ? spin : sweep)
     if (out) {
       const t = real(out)
-      if (pick.u < 2) sector(ctx, cx, cy, t.minute, spin / 360)
-      shows[out.id] = [t.minute, spin / 360]; t.minute += spin
+      if (pick.u < 2) sector(ctx, cx, cy, t.minute, Math.min(1, spin / 360))
+      shows[out.id] = [t.minute, Math.min(1, spin / 360)]; t.minute += spin; t.hour += lag()
       watch(ctx, out, t, [cx, cy], scale, false, dt)
     }
     ctx.restore()
@@ -304,9 +308,9 @@ function draw(force, dt = 0.016) {
     ctx.beginPath(); ctx.arc(x, y, r + 5 * dpr, 0, 7); ctx.lineWidth = 11 * dpr; ctx.strokeStyle = top.ring; ctx.stroke()
   }
   const early = jump && edge < (630 - jump.from) % 360,      // the hand has not yet passed the words, which stand on the left
-     text = early ? readout.textContent : (out || closing === 1 ? new Date(now) : d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+     text = early || pick.gap && its ? readout.textContent : (out || closing === 1 ? new Date(now) : d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   if (readout.textContent !== text) { readout.textContent = text; readout.dateTime = text }
-  const own = pick.u > 1.6 ? pick.w : sweep > (648 - real(w).minute) % 360 ? null : coming && part > 0.8 ? coming : w, name = early ? jump.name : own?.id ?? 'box'
+  const own = its ? pick.w : sweep > (648 - real(w).minute) % 360 ? null : coming && part > 0.8 ? coming : w, name = early ? jump.name : own?.id ?? 'box'
   if (document.body.dataset.watch !== name) {
     document.body.dataset.watch = name; canvas.tabIndex = own ? 0 : -1
     if (own) canvas.setAttribute('aria-label', `${own.label}, showing the time. Arrow keys turn it.`)
@@ -459,7 +463,7 @@ for (const k of ['pointerup', 'pointercancel']) shelf.addEventListener(k, (e) =>
 })
 for (const a of cards) a.querySelector('button').addEventListener('click', putBack)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !stuck && !cinema.open) putBack() })
-for (const b of nav) b.addEventListener('pointerenter', () => { for (const p of b.value === 'box' ? ['kotak/utuh'] : [`${b.value}/${view}`, `${b.value}/jarum`]) picture(p) })      // ready before the click
+for (const b of nav) b.addEventListener('pointerenter', () => { for (const p of b.value === 'box' ? ['kotak/utuh', `kotak/${scene().w.id}-${view}`] : [`${b.value}/${view}`, `${b.value}/jarum`]) picture(p) })      // ready before the click
 for (const b of nav) b.addEventListener('click', () => {      // to the opening, to the first text about that watch, or to the box
   if (b.value === 'box' && pick.w) return putBack()
   const c = changes.find((c) => c.w.id === b.value), own = (p) => { const h = hours(p.at), at = present(h); return !p.gone && h > c.a + 1 && p.at < LONG && at.w === c.w && !at.next }
