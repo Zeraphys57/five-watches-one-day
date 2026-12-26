@@ -268,6 +268,7 @@ function draw(force, dt = 0.016) {
   const time = clock(d), real = clock(new Date(now)), coming = !closing && next && picture(`${next.id}/${view}`) && picture(`${next.id}/jarum`) ? next : null, out = pick.u > 1 ? pick.w : null, top = out ?? w
   const mark = [time(w).minute.toFixed(1), shown.toFixed(4), ...(closing ? WATCHES : coming ? [w, coming] : [w]).map(beat), part.toFixed(4), jump?.s, lens.x | 0, lens.y | 0, lens.size.toFixed(3), top.angle.toFixed(2), top.still.toFixed(2), top.swing.toFixed(2), closing.toFixed(4), lead.toFixed(4), pick.u.toFixed(3), pan.toFixed(2)].join(' ')
   if (!force && mark === before) return
+  if (!closing && !jump && canvas.classList.contains('ready') && !(picture(`${w.id}/${view}`) && picture(`${w.id}/jarum`))) return      // on a slow line: the watch before it stays, with its own words, until this one is there
   before = mark
   const shows = {}
   const long = jump && 360 + ((closing === 1 ? real : time)(w).minute - jump.from + 720) % 360, edge = jump && Math.min(360, long * jump.s)
@@ -382,6 +383,7 @@ function ahead(w, next) {                          // fetch what is needed soon
   const hour = (here + shown) % 24, soon = w.last || w.turns.length && hour > w.turns[0][0] - 2.5 && hour < w.turns.at(-1)[1]
   if (soon || w.own) w.side.want(2)
   if (w.rotor && (soon || w.own || pick.w)) { picture(`${w.id}/belakang`); picture(`${w.id}/rotor/bayang`); for (let i = 0; i < w.angles; i++) picture(`${w.id}/rotor/${i}`) }
+  if (along > 20 && canvas.classList.contains('ready')) for (const v of WATCHES) { picture(`${v.id}/${view}`); picture(`${v.id}/jarum`) }      // whoever scrolls will meet them all
   if (next) picture(`${next.id}/bayang`)
   if (along > LONG - 300) { picture('kotak/utuh'); picture(`kotak/${(LAST ?? w).id}-${view}`); if (closing === 1) for (const v of WATCHES) picture(`kotak/${v.id}-${view}`) }
 }
