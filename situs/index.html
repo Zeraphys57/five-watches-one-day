@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Five watches, one day</title>
+<meta name="description" content="Five watches that show your own time. Scroll through a day and each one takes over at its own hour.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body data-watch="">
+<main id="day">
+  <div id="stage">
+    <canvas id="watch" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0" aria-valuetext="Front" aria-label="A watch, showing the time"></canvas>
+    <div id="films">
+      <button type="button" value="nautilus" aria-label="Watch the film of the Nautilus, 18 seconds, with sound"><video muted loop playsinline preload="none" poster="aset/film/nautilus.webp"></video><span>Watch the film<br><small>18 seconds</small></span></button>
+      <button type="button" value="datejust" aria-label="Watch the film of the Lady-Datejust, 20 seconds, with sound"><video muted loop playsinline preload="none" poster="aset/film/datejust.webp"></video><span>Watch the film<br><small>20 seconds</small></span></button>
+      <button type="button" value="serpenti" aria-label="Watch the film of the Serpenti, 40 seconds, with sound"><video muted loop playsinline preload="none" poster="aset/film/serpenti.webp"></video><span>Watch the film<br><small>40 seconds</small></span></button>
+      <button type="button" value="samurai" aria-label="Watch the film of the King Samurai, 20 seconds, with sound"><video muted loop playsinline preload="none" poster="aset/film/samurai.webp"></video><span>Watch the film<br><small>20 seconds</small></span></button>
+    </div>
+    <div id="box">
+      <button type="button" value="serpenti" aria-label="Take the Serpenti out of the box"><span>Serpenti</span></button>
+      <button type="button" value="nautilus" aria-label="Take the Nautilus out of the box"><span>Nautilus</span></button>
+      <button type="button" value="datejust" aria-label="Take the Lady-Datejust out of the box"><span>Lady&#8209;Datejust</span></button>
+      <button type="button" value="samurai" aria-label="Take the King Samurai out of the box"><span>King Samurai</span></button>
+      <button type="button" value="rm" aria-label="Take the RM 11-03 out of the box"><span>RM 11-03</span></button>
+    </div>
+    <nav aria-label="Watches">
+      <button type="button" value="nautilus">Nautilus</button>
+      <button type="button" value="datejust">Datejust</button>
+      <button type="button" value="serpenti">Serpenti</button>
+      <button type="button" value="samurai">King Samurai</button>
+      <button type="button" value="rm">RM 11-03</button>
+      <button type="button" value="box">The box</button>
+    </nav>
+    <button id="loupe" type="button" aria-pressed="false">Use the loupe</button>
+    <p id="clock"><time></time></p>
+    <article data-pick="nautilus">
+      <h2>Nautilus 5711/1A&#8209;010</h2>
+      <p>Steel, 40&nbsp;mm from ten to four o'clock and 8.3&nbsp;mm thick, with a gold rotor behind the glass at its back.</p>
+      <button type="button">Back in the box</button>
+    </article>
+    <article data-pick="datejust">
+      <h2>Lady&#8209;Datejust&nbsp;28</h2>
+      <p>Steel and 18&nbsp;ct Everose gold on a Jubilee bracelet, with ten diamonds for the hours.</p>
+      <button type="button">Back in the box</button>
+    </article>
+    <article class="slim" data-pick="serpenti">
+      <h2>Serpenti Tubogas</h2>
+      <p>Steel and 18&nbsp;ct rose gold, wound twice round the wrist. The case is 35&nbsp;mm long and 9.1&nbsp;mm thick.</p>
+      <button type="button">Back in the box</button>
+    </article>
+    <article data-pick="rm">
+      <h2>RM 11-03 McLaren</h2>
+      <p>A flyback chronograph with an annual calendar, 49.94&nbsp;by 44.5&nbsp;mm, on a strap of orange rubber.</p>
+      <button type="button">Back in the box</button>
+    </article>
+    <article data-pick="samurai">
+      <h2>King Samurai SRPE35</h2>
+      <p>43.8&nbsp;mm of angular steel with a ceramic bezel and a flat sapphire crystal.</p>
+      <button type="button">Back in the box</button>
+    </article>
+  </div>
+  <section class="slim" data-at="now">
+    <h1>Five watches, one day</h1>
+    <p>The hands show the time where you are. Scroll, and each watch takes over at its own hour.</p>
+  </section>
+  <section data-hour="6.4" data-instead="10.9">
+    <h2>Drawn after a porthole</h2>
+    <p>In 1976 Gérald Genta gave the first Nautilus the shape of a window on an ocean liner. This is its horizon in the early morning.</p>
+  </section>
+  <section data-turn="9.5">
+    <h2>The side only you see</h2>
+    <p>Calibre 324 S C beats 28,800 times an hour on 29 jewels. The gold rotor winds it with every move of your wrist.</p>
+  </section>
+  <section data-hour="13.8">
+    <h2>Mother&#8209;of&#8209;pearl by daylight</h2>
+    <p>28 mm across, ten diamonds in gold settings, and a dial cut from shell.</p>
+  </section>
+  <section data-hour="15.3">
+    <h2>Sixty-two flutes of gold</h2>
+    <p>The bezel is 18 ct Everose. Hold the watch still to look along its edge through a loupe.</p>
+  </section>
+  <section class="slim" data-hour="17.8">
+    <h2>A snake in two&nbsp;turns</h2>
+    <p>One long spiral of steel and rose gold, held by its own edges. It needs no solder and no clasp.</p>
+  </section>
+  <section class="slim" data-hour="19.3">
+    <h2>Thirty-eight diamonds</h2>
+    <p>They follow the curve of the head. In the crown sits a cabochon of pink rubellite.</p>
+  </section>
+  <section data-hour="22.1">
+    <h2>Made for the dark</h2>
+    <p>LumiBrite fills the hands and the hour marks. The watch goes down to 200 m, where it is the only light.</p>
+  </section>
+  <section data-hour="24">
+    <h2>Midnight, a&nbsp;new&nbsp;date</h2>
+    <p>Look through the magnifier at three o'clock while you scroll past twelve.</p>
+  </section>
+  <section data-hour="2.8">
+    <h2>One way round</h2>
+    <p>The bezel clicks 120 times a turn and only to the left. Knocked by accident, it can only bring a diver up early.</p>
+  </section>
+  <section class="slim" data-at="end">
+    <h2>A day later, still right</h2>
+    <p>The hour hand has been round twice, and the date has moved on by one.</p>
+  </section>
+  <section data-at="last">
+    <h2>One of five&nbsp;hundred</h2>
+    <p>Richard Mille and McLaren layered black carbon with orange quartz. The stripes fall differently on every case.</p>
+  </section>
+  <section data-at="behind">
+    <h2>Fifty-five hours in&nbsp;reserve</h2>
+    <p>The rotor winds two barrels. Its gold weights can be moved to suit how much the wearer does.</p>
+  </section>
+  <section data-at="box">
+    <h2>Take one out</h2>
+    <p class="small">A sample by Bryan Jacquellino. Not affiliated with Patek Philippe, Rolex, Bvlgari, Seiko, Richard Mille or McLaren.</p>
+  </section>
+</main>
+<dialog id="cinema" aria-label="Film"><video controls playsinline preload="none"></video><button type="button">Close</button></dialog>
+<noscript><style>#stage canvas,#stage button{display:none}</style></noscript>
+<script type="module" src="jam.js"></script>
+</body>
+</html>

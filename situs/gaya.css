@@ -1,0 +1,69 @@
+@font-face { font-family: Dial; src: local("Bahnschrift"); font-weight: 300 700; font-stretch: 75% 100% }
+:root { --ink: #fff; --low: #fff }
+* { box-sizing: border-box; margin: 0 }
+html { background: #06131f; -webkit-text-size-adjust: 100% }
+body { font: 400 18px/1.5 Dial, "DIN Alternate", "Segoe UI", system-ui, sans-serif; color: var(--ink); transition: color .7s; overflow-x: hidden }
+body[data-watch="nautilus"] { --ink: #06131f }
+#day { position: relative }
+#stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: clip; background: #06131f }
+#watch { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; opacity: 0; transition: opacity .8s }
+#watch.ready { opacity: 1 }
+#watch.turning { cursor: grabbing }
+#watch.held { cursor: none }
+nav { position: absolute; left: clamp(20px, 4vw, 72px); top: calc(clamp(16px, 3.4vh, 34px) + env(safe-area-inset-top)); display: flex; gap: clamp(16px, 2vw, 34px) }
+nav button { border: 0; padding: 10px 0; background: none; color: var(--ink); font: 600 17px/1.2 Dial, "Segoe UI", system-ui, sans-serif; opacity: .62; cursor: pointer; transition: opacity .2s }
+nav button:hover, nav button[aria-current="true"] { opacity: 1 }
+section, article { position: fixed; left: clamp(20px, 4vw, 72px); top: clamp(96px, 15vh, 160px); width: min(35vw, 560px); opacity: 0; transform: translateY(24px); transition: opacity .45s, transform .6s cubic-bezier(.2, .7, .2, 1); pointer-events: none }
+.slim { width: min(28vw, 470px) }
+section.on, article.on { opacity: 1; transform: none; transition-delay: .12s }
+h1, h2 { font-size: clamp(30px, 4.1vw, 68px); font-weight: 600; line-height: 1.02; letter-spacing: -.025em; text-wrap: balance }
+section p, article p { margin-top: 20px; max-width: 30em; font-size: clamp(16px, 1.25vw, 21px) }
+section .small { font-size: 16px }
+section[data-at="box"] { display: flex; justify-content: space-between; align-items: end; gap: 40px; left: max(20px, var(--side, 0px)); right: max(20px, var(--side, 0px)); width: auto; top: auto; bottom: calc(100% - var(--foot, 24%)) }
+section[data-at="box"] p { margin: 0; max-width: 21em; text-align: right }
+#films button { position: absolute; left: clamp(20px, 4vw, 72px); bottom: var(--sill, 30%); height: var(--tile, 0px); display: flex; align-items: end; gap: 18px; padding: 0; border: 0; background: none; color: #fff; font: 600 17px/1.25 Dial, "Segoe UI", system-ui, sans-serif; text-align: left; cursor: pointer; visibility: hidden }
+#films button[value="nautilus"] { color: #06131f }
+#films video { height: 100%; aspect-ratio: 4/5; object-fit: cover; background: #0b0b0d; transition: transform .5s cubic-bezier(.2, .7, .2, 1); transform-origin: 0 100% }
+#films small { font-size: 16px; font-weight: 400 }
+#films button:hover video { transform: scale(1.04) }
+#films span { transition: transform .5s cubic-bezier(.2, .7, .2, 1) }
+#films button:hover span { transform: translateX(10px) }
+#cinema { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; background: #050506; color: #fff }
+#cinema video { display: block; width: 100%; height: 100%; object-fit: contain; view-transition-name: film }
+#cinema button { position: absolute; top: calc(clamp(16px, 3.4vh, 34px) + env(safe-area-inset-top)); right: clamp(20px, 4vw, 72px) }
+::view-transition-group(film) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, .8, .2, 1) }
+article { visibility: hidden }
+article.on { visibility: visible; pointer-events: auto }
+article button { position: fixed; right: calc(clamp(20px, 4vw, 72px) + 172px); bottom: calc(clamp(20px, 4vh, 44px) + env(safe-area-inset-bottom)); white-space: nowrap }
+#box { position: absolute; inset: 0; visibility: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none }
+#box.on { visibility: visible }
+#box button { position: absolute; display: flex; align-items: end; justify-content: center; border: 0; padding: 0; background: none; color: #fff; font: 600 17px/1.2 Dial, "Segoe UI", system-ui, sans-serif; cursor: pointer }
+#box span { padding: 6px 0; opacity: 0; transition: opacity .3s, transform .3s cubic-bezier(.2, .7, .2, 1) }
+#box.on span { opacity: .72 }
+#box button:hover span, #box button:focus-visible span { opacity: 1; transform: translateY(-4px) }
+#box button:focus-visible { outline-offset: -8px }
+body[data-watch="box"] nav { text-shadow: 0 0 8px #000a, 0 0 2px #000a }
+body[data-watch="box"] :is(#clock, #loupe) { opacity: 0; visibility: hidden }
+#clock { position: absolute; left: clamp(18px, 3.8vw, 68px); bottom: calc(clamp(14px, 3vh, 36px) + env(safe-area-inset-bottom)); color: var(--low); font-weight: 600; font-size: clamp(56px, 11vw, 190px); line-height: .8; letter-spacing: -.045em; font-variant-numeric: tabular-nums; pointer-events: none }
+#loupe { position: absolute; right: clamp(20px, 4vw, 72px); bottom: calc(clamp(20px, 4vh, 44px) + env(safe-area-inset-bottom)) }
+#loupe, article button, #cinema button { border: 0; padding: 14px 22px; background: #fff; color: #06131f; font: 600 16px/1 Dial, "Segoe UI", system-ui, sans-serif; cursor: pointer; transition: background .2s, transform .15s }
+#loupe:hover, article button:hover, #cinema button:hover { background: #d3e4ef }
+#loupe:active, article button:active, #cinema button:active { transform: scale(.97) }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+@media (max-aspect-ratio: 1/1) {
+  section, article, .slim { left: 20px; right: 20px; width: auto; top: calc(72px + env(safe-area-inset-top)) }
+  h1, h2 { font-size: clamp(28px, 7.6vw, 52px) }
+  section p, article p { margin-top: 12px; font-size: 16px; line-height: 1.42 }
+  #clock { font-size: clamp(48px, 15vw, 110px) }
+  #loupe, article button, #cinema button { padding: 13px 16px }
+  article button { left: 20px; right: auto; bottom: calc(clamp(20px, 4vh, 44px) + 62px + env(safe-area-inset-bottom)) }
+  #day { --tile: 100px; --sill: calc(clamp(20px, 4vh, 44px) + 54px + env(safe-area-inset-bottom)) }
+  #films button { left: auto; right: 20px }
+  #films span { display: none }
+  nav { left: 0; right: 0; padding: 0 20px; gap: 18px; overflow-x: auto; scrollbar-width: none }
+  nav button { flex: none }
+  nav button { font-size: 16px }
+  section[data-at="box"] { display: block; left: 20px; right: 20px }
+  section[data-at="box"] p { margin-top: 8px; max-width: none; text-align: left; font-size: 15px }
+}
+@media (prefers-reduced-motion: reduce) { section, article, body, #watch, #box span, #films video, #films span { transition: none } }
