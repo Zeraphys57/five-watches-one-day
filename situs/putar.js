@@ -2,6 +2,7 @@
 // Without WebGL2, or while a picture is not there yet: the nearest one alone, never two angles mixed.
 import { buatPelukis } from './alir.js'
 
+export const lite = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600      // a phone: smaller pictures (aset/hp), from the side every second one
 const sheet = document.createElement('canvas'), out = document.createElement('canvas'), mask = document.createElement('canvas')
 const pen = out.getContext('2d'), saves = !!navigator.connection?.saveData
 const LIMIT = matchMedia('(pointer: coarse)').matches ? 64e6 : 150e6, FETCH = 6, UNPACK = Math.min(navigator.hardwareConcurrency || 4, 6), RIM = 0.04
@@ -14,13 +15,13 @@ function drop() { for (const x of open.values()) x.free(); open.clear(); busy.cl
 export const melt = (degrees) => { const k = Math.min(1, Math.max(0, (Math.abs(((degrees % 360) + 540) % 360 - 180) - 138) / 18)); return k * k * (3 - 2 * k) }      // how much of the open bracelet
 
 export function turning(path, { frame, step, sides, tile, columns, scale }, wanted) {
-  const n = 360 / step, wrap = (k) => ((k % n) + n) % n, have = new Map(), left = new Map(), flow = {}
-  const info = { kotak: [0, 0, 0, 0], alir: { kolom: columns, petak: tile, skala: scale } }
+  const n = 360 / step, every = lite ? 2 : 1, wrap = (k) => ((k % n) + n) % n, have = new Map(), left = new Map(), flow = {}
+  const info = { kotak: [0, 0, tile[0] * 16, tile[1] * 16], alir: { kolom: columns, petak: tile, skala: scale } }
   let level = -1, running = 0, failed = 0, here = 0, last = 0
-  for (const kind of ['turn', 'open']) for (const d of sides[kind]) left.set(`${kind}-${String(d).padStart(3, '0')}`, [d, kind === 'open' ? (d % 12 ? d % 4 ? 2 : 1 : 0) : d % 24 ? d % 8 ? 2 : 1 : 0])
+  for (const kind of ['turn', 'open']) for (const d of sides[kind]) if (d % (every * step) === 0) left.set(`${kind}-${String(d).padStart(3, '0')}`, [d, kind === 'open' ? (d % 12 ? d % 4 ? 2 : 1 : 0) : d % 24 ? d % 8 ? 2 : 1 : 0])
   const key = (kind, k) => `${kind}-${String(wrap(k) * step).padStart(3, '0')}`, id = (name) => `${path} ${name}`
   const away = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180)
-  const get = async (name) => { const r = await fetch(`${path}/putar/${name}.webp`); if (!r.ok) throw r.status; return r.blob() }
+  const get = async (name) => { const r = await fetch(`aset/${lite && !name.endsWith('alir') ? 'hp/' : ''}${path}/putar/${name}.webp`); if (!r.ok) throw r.status; return r.blob() }
   const self = {
     flows() { for (const k in flow) delete flow[k]; if (level >= 0) load() },
     want(l) { if (saves && l < 2) return; if (l > level) { level = l; load() } },        // 0: a few sides, 1: every eighth degree, 2: all
@@ -60,12 +61,12 @@ export function turning(path, { frame, step, sides, tile, columns, scale }, want
   }
   // One picture of a kind at an angle, into the hidden canvas. Returns the angle it really shows, or null.
   function one(kind, degrees, speed, dt, alpha, w, h) {
-    const pos = degrees / step, k0 = Math.floor(pos + 1e-4), passed = Math.abs(speed) * dt / step, jump = passed > 1 ? 2 : 1, way = speed < 0 ? -1 : 1
+    const pos = degrees / step, k0 = Math.floor(pos + 1e-4), passed = Math.abs(speed) * dt / step, jump = passed > 1 ? 2 : every, way = speed < 0 ? -1 : 1
     const near = (ok) => { const c = Math.round(pos), s = pos < c ? -1 : 1; for (let k = 0; k <= n / 2; k++) for (const j of [c + s * k, c - s * k]) if (ok(key(kind, j))) return j; return null }
     const pair = (ok) => { const a = [k0, k0 - 1].find((k) => ok(key(kind, k))), b = [k0 + 1, k0 + 2].find((k) => ok(key(kind, k))); return a !== undefined && b !== undefined && b - a <= 2 ? [a, b] : null }
     const inside = pos - k0 > 1e-4, has = (k) => have.has(k), is = (k) => open.has(id(k))
     if (passed <= 1) { if (inside) for (const k of pair(has) ?? []) unpack(key(kind, k)); const k = near(has); if (k !== null) unpack(key(kind, k)) }
-    const start = passed > 1 ? Math.round((pos + speed * 0.025 / step) / jump) * jump : Math.round(pos), many = speed ? Math.min(3 + Math.ceil(passed * 0.12 / dt / jump), 9) : 2
+    const start = Math.round((pos + (passed > 1 ? speed * 0.025 / step : 0)) / jump) * jump, many = speed ? Math.min(3 + Math.ceil(passed * 0.12 / dt / jump), 9) : 2
     for (let k = 0; k < many; k++) { const name = key(kind, start + way * (k + (passed <= 1)) * jump); if (has(name)) unpack(name) }
     let a = near(is), b = a, z = 0, mix = 0
     if (a === null) return null
@@ -81,7 +82,6 @@ export function turning(path, { frame, step, sides, tile, columns, scale }, want
     const A = mix < 1 ? open.get(id(key(kind, a))) : null, B = mix > 0 ? open.get(id(key(kind, b))) : null, x = A ?? B
     pen.globalAlpha = alpha
     if (gl) {
-      info.kotak[2] = x.w; info.kotak[3] = x.h
       gl.gambar(w, h, A?.ready(), B?.ready(), z, mix, flow[kind], [wrap(a), b - a > 1 ? wrap(a + 1) : -1], info)
       pen.drawImage(sheet, 0, 0, w, h, 0, 0, w, h)
     } else pen.drawImage(x.ready(), 0, 0, w, h)

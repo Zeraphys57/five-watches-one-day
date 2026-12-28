@@ -1,5 +1,5 @@
 // A day shared by several watches. Every picture comes from Blender (alat/jam.py); this puts them together for any time and from any side.
-import { turning, melt } from './putar.js'
+import { turning, melt, lite } from './putar.js'
 
 const $ = (q) => document.querySelector(q), rad = Math.PI / 180, HOUR = 3600e3
 const day = $('#day'), canvas = $('#watch'), ctx = canvas.getContext('2d', { alpha: false }), readout = $('#clock time'), button = $('#loupe'), nav = [...document.querySelectorAll('nav button')]
@@ -17,17 +17,17 @@ const WATCHES = [
 ]
 await Promise.all(WATCHES.map(async (w) => {
   Object.assign(w, { aside: 0 }, await (await fetch(`aset/${w.id}/jam.json`)).json(), { angle: 0, own: 0, speed: 0, still: 1, glide: null, seen: 0, swing: 0, push: 0 })
-  w.side = turning(`aset/${w.id}`, w, () => wake())
+  w.side = turning(w.id, w, () => wake())
 }))
 const chest = await (await fetch('aset/kotak/kotak.json')).json(), shelf = $('#box'), slots = [...shelf.querySelectorAll('button')], cards = [...document.querySelectorAll('article')]
 
 // ---- pictures: fetched when they are first needed, unpacked beside the page
-const store = new Map()
+const store = new Map(), SMALL = /^\w+\/(tegak|lebar|belakang|jarum|bayang|utuh|rotor\/\w+)$/, CELL = lite ? 0.5 : 1      // CELL: how large the hands and shadows are in a phone's sheets
 function picture(name) {
   let p = store.get(name)
   if (!p) {
     store.set(name, p = { bitmap: null })
-    fetch(`aset/${name}.webp`).then((r) => { if (!r.ok) throw r.status; return r.blob() }).then((b) => createImageBitmap(b))
+    fetch(`aset/${lite && SMALL.test(name) ? 'hp/' : ''}${name}.webp`).then((r) => { if (!r.ok) throw r.status; return r.blob() }).then((b) => createImageBitmap(b))
       .then((b) => { p.bitmap = b; draw(true) }, () => setTimeout(() => store.delete(name), 3000))
   }
   p.used = performance.now()
@@ -45,8 +45,8 @@ function place() {
   dpr = Math.min(devicePixelRatio || 1, 2)
   const w = canvas.clientWidth, h = canvas.clientHeight, tall = w < h, box = WATCHES[0][view = tall ? 'tegak' : 'lebar']
   W = canvas.width = Math.round(w * dpr); H = canvas.height = Math.round(h * dpr)
-  cx = W * (tall ? 0.5 : 0.665); cy = H * (tall ? 0.63 : 0.5)
-  scale = Math.max(tall ? W / 52 : H / 60, cx / -box[0], (W - cx) / box[2], cy / box[3], (H - cy) / -box[1])
+  cx = W * (tall ? 0.5 : 0.665); cy = tall ? Math.max(H * 0.63, Math.min(H * 0.68, 178 * dpr + W * 40.5 / 55)) : H * 0.5      // upright the bracelet begins under the words
+  scale = Math.max(tall ? W / 55 : H / 60, cx / -box[0], (W - cx) / box[2], cy / box[3], (H - cy) / -box[1])
   const [l, b, r, t] = chest.whole, z = Math.max(W / (r - l), H / (t - b))
   room = Math.max(0, (r - l - W / z) / 2); base = { z, y: ((t + b) / 2 + H / z / 2) * z }
   pan = slide = Math.min(room, Math.max(-room, slide))
@@ -83,10 +83,10 @@ const LONG = road[STEPS], LATE = LONG + 45, CAME = LATE + 90, OVER = CAME + 78, 
 const way = (hours) => { const x = Math.min(STEPS, Math.max(0, hours * 60)), i = Math.min(STEPS - 1, Math.floor(x)); return road[i] + (road[i + 1] - road[i]) * (x - i) }
 function hours(at) { let lo = 0, hi = STEPS; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (road[m] <= at) lo = m; else hi = m } return Math.min(24, (lo + (at - road[lo]) / (road[hi] - road[lo])) / 60) }
 
-let along = 0, target = 0, shown = 0, before = ''   // place on the road, where the visitor scrolled to, and the hours that makes
+let along = 0, target = 0, shown = 0, before = '', travel = 1   // place on the road, where the visitor scrolled to, the hours that makes, and how far the page scrolls
 function scrolled() {
   const was = target
-  target = Math.min(1, Math.max(0, scrollY / (day.offsetHeight - innerHeight))) * END
+  target = Math.min(1, Math.max(0, scrollY / travel)) * END
   if (pick.to && Math.abs(target - pick.from) > 8) putBack()
   if (Math.abs(target - was) > 0.05) for (const w of WATCHES) if (!held || held.w !== w) home(w)
   wake()
@@ -107,7 +107,7 @@ function hands(c, w, t, close, tan = 0, names = Object.keys(w.strips)) {        
   if (s && dark) for (const name of names) angled(c, t[name], () => {      // all shadows first: they lie on the dial
     const a = w.atlas.shade[name], b = w.strips[name][1], [[i, ], [j, z]] = between(w, t[name])
     c.globalCompositeOperation = 'multiply'
-    for (const [n, part] of [[i, 1 - z], [j, z]]) { c.globalAlpha = part * dark; c.drawImage(s, n * a.w, a.y, a.w, a.h, b[0], -b[3], b[2] - b[0], b[3] - b[1]) }
+    for (const [n, part] of [[i, 1 - z], [j, z]]) { c.globalAlpha = part * dark; c.drawImage(s, n * a.w * CELL, a.y * CELL, a.w * CELL, a.h * CELL, b[0], -b[3], b[2] - b[0], b[3] - b[1]) }
   }, 0, w.off?.[name])
   for (const name of names) angled(c, t[name], () => {
     const a = w.atlas.hand[name], b = w.strips[name][0]
@@ -115,7 +115,7 @@ function hands(c, w, t, close, tan = 0, names = Object.keys(w.strips)) {        
       const one = close && picture(`${w.id}/fine/${name}-${n}`)
       c.globalAlpha = part * clear
       if (one) c.drawImage(one, b[0], -b[3], b[2] - b[0], b[3] - b[1])
-      else if (h) c.drawImage(h, n * a.w, a.y, a.w, a.h, b[0], -b[3], b[2] - b[0], b[3] - b[1])
+      else if (h) c.drawImage(h, n * a.w * CELL, a.y * CELL, a.w * CELL, a.h * CELL, b[0], -b[3], b[2] - b[0], b[3] - b[1])
     }
   }, w.high[name] * tan, w.off?.[name])
 }
@@ -205,7 +205,7 @@ function moves(dt) {                               // true while a watch is on i
   if (!pick.to && pick.u === 2 && (pick.w.glide || !picture('kotak/utuh') || !picture(`kotak/${pick.w.id}-${view}`))) return true      // it faces the front first, or two of it are seen at once
   const there = picture(`${pick.w.id}/${view}`) && picture(`${pick.w.id}/jarum`), out = pick.to > pick.u, by = calm.matches ? 2 : dt / (pick.u < 1 || !out && pick.u === 1 ? 1.05 : 0.85)
   pick.u = out ? Math.min(there ? 2 : 1, pick.u + by) : Math.max(0, pick.u - by)      // not before its own world is there
-  if (pick.u === 2) { pick.w.side.want(2); canvas.focus({ preventScroll: true }) }
+  if (pick.u === 2) { pick.w.side.want(lite ? 1 : 2); canvas.focus({ preventScroll: true }) }
   if (pick.u === 0) { if (pick.focus && closing === 1) slots.find((b) => b.value === pick.w.id).focus({ preventScroll: true }); pick.w = null }
   return true
 }
@@ -213,11 +213,12 @@ function moves(dt) {                               // true while a watch is on i
 // ---- the film of each watch: a small one without sound beside its text, which the minute hand wipes away with the watch; a click makes it fill the screen
 const films = new Map([...document.querySelectorAll('#films button')].map((b) => [b.value, b])), cinema = $('#cinema'), big = cinema.querySelector('video')
 const quiet = () => calm.matches || navigator.connection?.saveData
+const small = () => W < H || H / dpr < 500           // the same as in gaya.css: everything in one row at the foot, and the film a button in it
 function sill() {                                  // on a wide screen it fills the room between the longest text and the hours
-  if (W < H) { for (const k of ['--tile', '--sill']) day.style.removeProperty(k); return }
+  if (small()) { day.classList.remove('tight'); for (const k of ['--tile', '--sill']) day.style.removeProperty(k); return }
   const foot = Math.max(...[...day.querySelectorAll('section:not([data-at="box"]), article')].map((el) => el.offsetTop + el.offsetHeight)), hours = $('#clock').offsetTop, gap = Math.max(18, H / dpr * 0.03)
   const tile = Math.min(hours - foot - 2 * gap, H / dpr * 0.46)
-  day.style.setProperty('--tile', `${tile < 90 ? 0 : tile}px`); day.style.setProperty('--sill', `${H / dpr - hours + gap}px`)
+  day.classList.toggle('tight', tile < 90); day.style.setProperty('--tile', `${tile}px`); day.style.setProperty('--sill', `${H / dpr - hours + gap}px`)
 }
 function reveal(shows) {                           // shows: id -> [from, part] of the clock face round the hands, in which it is seen
   for (const [id, b] of films) {
@@ -227,17 +228,17 @@ function reveal(shows) {                           // shows: id -> [from, part] 
       const n = Math.ceil(part * 8), far = (W + H) / dpr, x = cx / dpr - b.offsetLeft, y = cy / dpr - b.offsetTop, ray = (k) => { const a = (from + 360 * part * k / n - 90) * rad; return `${x + far * Math.cos(a)}px ${y + far * Math.sin(a)}px` }
       b.style.clipPath = `polygon(${x}px ${y}px, ${Array.from({ length: n + 1 }, (_, k) => ray(k)).join(', ')})`
     } else b.style.clipPath = ''
-    if (on && !cinema.open && !quiet()) { if (!v.src) v.src = `aset/film/${id}-kecil.mp4`; if (v.paused) v.play().catch(() => {}) } else if (!v.paused) v.pause()
+    if (on && !cinema.open && !quiet() && !small()) { if (!v.src) v.src = `aset/film/${id}-kecil.mp4`; if (v.paused) v.play().catch(() => {}) } else if (!v.paused) v.pause()
   }
 }
-const lens = { on: false, x: 0, y: 0, size: 0 }
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }), lens = { on: false, x: 0, y: 0, size: 0 }
 
 // ---- the menu: no way is travelled. The minute hand of the picture that is there goes round once, fast, opens the place that was asked for and stops at its time.
 let jump = null                                    // old: that picture; from: where its minute hand stood; w: the watch in it, if its face is seen; name, film: what the page showed; t, s: 0..1
 function leap(to) {
   if (Math.abs(to - along) < 1 && !pick.w) return
   if (stuck) button.click()
-  const there = () => scrollTo({ top: to / END * (day.offsetHeight - innerHeight), behavior: 'instant' })
+  const there = () => scrollTo({ top: to / END * travel, behavior: 'instant' })
   if (to === END && closing === 1 && !pick.w) return there()      // it is there already, close by
   const at = scene(), into = to === END && !closing && !at.next && !pick.w && !jump ? at.w : null, near = to === END ? into ?? (at.part > 0.5 ? at.next : at.w) : null      // near: the watch from which the box is seen first; while two of them share the screen the hand opens it
   if (!into && !calm.matches && canvas.classList.contains('ready')) {
@@ -309,7 +310,7 @@ function draw(force, dt = 0.016) {
     ctx.beginPath(); ctx.arc(x, y, r + 5 * dpr, 0, 7); ctx.lineWidth = 11 * dpr; ctx.strokeStyle = top.ring; ctx.stroke()
   }
   const early = jump && edge < (630 - jump.from) % 360,      // the hand has not yet passed the words, which stand on the left
-     text = early || pick.gap && its ? readout.textContent : (out || closing === 1 ? new Date(now) : d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+     text = early || pick.gap && its ? readout.textContent : CLOCK.format(out || closing === 1 ? new Date(now) : d)
   if (readout.textContent !== text) { readout.textContent = text; readout.dateTime = text }
   const own = its ? pick.w : sweep > (648 - real(w).minute) % 360 ? null : coming && part > 0.8 ? coming : w, name = early ? jump.name : own?.id ?? 'box'
   if (document.body.dataset.watch !== name) {
@@ -329,8 +330,8 @@ const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * k 
 const byDay = (w, hour) => w.turns.reduce((sum, [a, b]) => sum + 180 * smooth((hour - a) / (b - a)), 0)
 let held = null
 function release(w, speed, to) {                   // where it stops is decided now, and then one curve leads there; near the front it stops exactly there, and anywhere behind on the back: in between the bracelet is half gone
-  const rest = w.angle - w.own
-  if (to === undefined) { to = w.angle + speed / 3.2; const side = Math.round(to / 180) * 180; to = Math.abs(to - side) < (side / 180 % 2 ? 46 : 24) ? side : Math.round(to / w.step) * w.step }
+  const rest = w.angle - w.own, stop = lite ? 4 : w.step      // only at an angle that has a picture of its own
+  if (to === undefined) { to = w.angle + speed / 3.2; const side = Math.round(to / 180) * 180; to = Math.abs(to - side) < (side / 180 % 2 ? 46 : 24) ? side : Math.round(to / stop) * stop }
   to -= rest
   const enough = Math.abs(4 * (to - w.own) / speed), long = Math.abs(speed) > 2 && speed * (to - w.own) > 0 ? Math.max(0.35, Math.min(enough, 1.6)) : 0.7
   w.glide = { from: w.own, to, speed: Math.abs(speed) > 2 && speed * (to - w.own) > 0 ? Math.min(Math.abs(speed), Math.abs(4 * (to - w.own) / long)) * Math.sign(speed) : 0, long, t: 0 }
@@ -391,7 +392,8 @@ function ahead(w, next) {                          // fetch what is needed soon
 // ---- by hand: move sideways to turn it, hold still for the loupe; or use the button and the arrow keys
 const current = () => { const c = scene(); return !closing ? c : { w: pick.w ?? c.w, next: pick.u === 2 && pick.to ? null : c.w } }      // nothing can be turned while it is on its way
 const spot = (e) => { const r = canvas.getBoundingClientRect(); lens.x = (e.clientX - r.left) * dpr; lens.y = (e.clientY - r.top) * dpr - (e.pointerType === 'touch' ? H * 0.13 : 0); wake() }
-const hold = (on) => { lens.on = on; canvas.classList.toggle('held', on); button.setAttribute('aria-pressed', on); button.textContent = on ? 'Put the loupe down' : 'Use the loupe'; wake() }
+const hold = (on) => { lens.on = on; canvas.classList.toggle('held', on); button.setAttribute('aria-pressed', on); label(); wake() }
+const label = () => { button.textContent = small() ? lens.on ? 'Put down' : 'Loupe' : lens.on ? 'Put the loupe down' : 'Use the loupe' }
 let press = 0, stuck = false
 const flat = (w) => Math.abs(w.angle / 180 - Math.round(w.angle / 180)) < 1e-4 && !w.glide
 canvas.addEventListener('pointerdown', (e) => {
@@ -487,7 +489,13 @@ function shut() {
   change(() => { cinema.close(); big.removeAttribute('src'); big.load(); cinema.film.style.viewTransitionName = 'film'; draw(true) })?.finished.finally(() => { cinema.film.style.viewTransitionName = '' })
 }
 
-const size = () => { jump = null; day.style.height = `calc(${END}vh + 100vh)`; place(); sill(); scrolled(); draw(true) }
+let was = ''
+const size = () => {                                // the bar of a phone's browser comes and goes while one scrolls: that is no new size, the stage is as high as without it
+  const now = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio].join()
+  if (now === was) return
+  was = now; jump = null; day.style.height = `calc(${END}vh + 100vh)`; travel = day.offsetHeight - canvas.clientHeight
+  place(); sill(); label(); scrolled(); draw(true)
+}
 document.fonts.ready.then(sill)
 size()
 addEventListener('resize', size)
@@ -501,4 +509,4 @@ for (const w of new Set([first, ...changes.map((c) => c.w), ...WATCHES])) {
 picture('kotak/utuh')
 const blank = document.createElement('canvas').getContext('2d')
 const warm = (w, times = 40) => { if (w.side.paint(blank, [0, 0], scale, 3, 0, 0.016, 1) === null && times) setTimeout(warm, 250, w, times - 1) }      // the graphics card prepares itself at the first picture: before the visitor's hand does it
-setTimeout(() => { const { w } = current(); w.side.want(1); warm(w) }, 600)
+setTimeout(() => { const { w } = current(); w.side.want(lite ? 0 : 1); warm(w) }, 600)

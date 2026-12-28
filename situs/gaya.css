@@ -12,6 +12,7 @@ body[data-watch="nautilus"] { --ink: #06131f }
 #watch.turning { cursor: grabbing }
 #watch.held { cursor: none }
 nav { position: absolute; left: clamp(20px, 4vw, 72px); top: calc(clamp(16px, 3.4vh, 34px) + env(safe-area-inset-top)); display: flex; gap: clamp(16px, 2vw, 34px) }
+nav i { font-style: normal }
 nav button { border: 0; padding: 10px 0; background: none; color: var(--ink); font: 600 17px/1.2 Dial, "Segoe UI", system-ui, sans-serif; opacity: .62; cursor: pointer; transition: opacity .2s }
 nav button:hover, nav button[aria-current="true"] { opacity: 1 }
 section, article { position: fixed; left: clamp(20px, 4vw, 72px); top: clamp(96px, 15vh, 160px); width: min(35vw, 560px); opacity: 0; transform: translateY(24px); transition: opacity .45s, transform .6s cubic-bezier(.2, .7, .2, 1); pointer-events: none }
@@ -33,7 +34,7 @@ section[data-at="box"] p { margin: 0; max-width: 21em; text-align: right }
 #cinema video { display: block; width: 100%; height: 100%; object-fit: contain; view-transition-name: film }
 #cinema button { position: absolute; top: calc(clamp(16px, 3.4vh, 34px) + env(safe-area-inset-top)); right: clamp(20px, 4vw, 72px) }
 ::view-transition-group(film) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, .8, .2, 1) }
-article { visibility: hidden }
+article { visibility: hidden; transform: none }                    /* no slide: a moving parent would carry its button, which stands at the foot of the screen */
 article.on { visibility: visible; pointer-events: auto }
 article button { position: fixed; right: calc(clamp(20px, 4vw, 72px) + 172px); bottom: calc(clamp(20px, 4vh, 44px) + env(safe-area-inset-bottom)); white-space: nowrap }
 #box { position: absolute; inset: 0; visibility: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none }
@@ -51,20 +52,44 @@ body[data-watch="box"] :is(#clock, #loupe) { opacity: 0; visibility: hidden }
 #loupe:hover, article button:hover, #cinema button:hover { background: #d3e4ef }
 #loupe:active, article button:active, #cinema button:active { transform: scale(.97) }
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px }
-@media (max-aspect-ratio: 1/1) {
-  section, article, .slim { left: 20px; right: 20px; width: auto; top: calc(72px + env(safe-area-inset-top)) }
-  h1, h2 { font-size: clamp(28px, 7.6vw, 52px) }
-  section p, article p { margin-top: 12px; font-size: 16px; line-height: 1.42 }
-  #clock { font-size: clamp(48px, 15vw, 110px) }
-  #loupe, article button, #cinema button { padding: 13px 16px }
-  article button { left: 20px; right: auto; bottom: calc(clamp(20px, 4vh, 44px) + 62px + env(safe-area-inset-bottom)) }
-  #day { --tile: 100px; --sill: calc(clamp(20px, 4vh, 44px) + 54px + env(safe-area-inset-bottom)) }
-  #films button { left: auto; right: 20px }
+.tight #films { display: none }
+/* Phones, upright or on their side, and low windows (small() in jam.js): the menu in one line, and at the foot one row: the time, the film, the loupe.
+   --bar: what the browser's own bar covers of the stage while it is there. */
+@media (max-aspect-ratio: 1/1), (max-height: 499px) {
+  #stage { --bar: calc(100lvh - 100dvh); --row: calc(16px + var(--bar) + env(safe-area-inset-bottom)) }
+  #stage::before { content: ""; position: absolute; inset: 0 0 auto; height: 240px; background: linear-gradient(#000c, #0007 60%, #0000); opacity: 0; transition: opacity .7s; pointer-events: none }
+  body:is([data-watch="datejust"], [data-watch="samurai"], [data-watch="box"]) #stage::before { opacity: 1 }
+  nav { left: 0; top: calc(8px + env(safe-area-inset-top)); width: min(100%, 480px); padding: 0 20px; gap: 0; justify-content: space-between }
+  nav button { padding: 12px 0; font-size: clamp(13px, 3.85vw, 17px); text-transform: capitalize; opacity: .8 }
+  nav i { display: none }
+  section, article, .slim { left: 20px; right: 20px; width: auto; top: calc(64px + env(safe-area-inset-top)) }
+  h1, h2 { font-size: clamp(26px, 7.4vw, 52px) }
+  section p, article p { margin-top: 8px; font-size: 16px; line-height: 1.4 }
+  section[data-at="box"] { display: block; left: 20px; right: 20px; top: calc(64px + env(safe-area-inset-top)); bottom: auto }
+  section[data-at="box"] p { margin-top: 8px; max-width: none; text-align: left; font-size: 14px }
+  #clock { left: 20px; bottom: calc(var(--row) + 3px); font-size: clamp(42px, 12vw, 84px); text-shadow: 0 0 16px #000a }
+  #loupe, #films button, article button, #cinema button { height: 44px; font-size: 15px }
+  #loupe { right: 20px; bottom: var(--row); width: 84px; padding: 0 }
+  #films button, #films button[value="nautilus"] { left: auto; right: 112px; bottom: var(--row); align-items: center; gap: 10px; padding-right: 14px; background: #fff; color: #06131f; font-weight: 600 }
+  #films button::after { content: "Film" }
   #films span { display: none }
-  nav { left: 0; right: 0; padding: 0 20px; gap: 18px; overflow-x: auto; scrollbar-width: none }
-  nav button { flex: none }
-  nav button { font-size: 16px }
-  section[data-at="box"] { display: block; left: 20px; right: 20px }
-  section[data-at="box"] p { margin-top: 8px; max-width: none; text-align: left; font-size: 15px }
+  #films button:hover video { transform: none }
+  article button { left: 20px; right: auto; bottom: var(--row); padding: 0 14px }
+  #stage:has(article.on) #clock { visibility: hidden }                 /* its place in the row; the watch itself shows the time */
+}
+@media (max-height: 499px) and (min-aspect-ratio: 1/1) {
+  #stage::before { height: auto; bottom: 0; background: linear-gradient(90deg, #000c, #0007 38%, #0000 54%) }
+  body[data-watch="box"] #stage::before { background: linear-gradient(#000c, #0000 50%) }
+  nav { left: 14px; width: min(54vw, 420px) }
+  nav button { font-size: clamp(13px, 1.9vw, 15px) }
+  section, article, .slim { left: 34px; right: auto; width: 28vw; top: calc(60px + env(safe-area-inset-top)) }
+  section[data-at="box"] { left: 34px; width: 62vw; top: calc(50px + env(safe-area-inset-top)) }
+  section[data-at="box"] p { margin-top: 2px; font-size: 13px }
+  h1, h2 { font-size: 26px }
+  section p, article p { font-size: 15px }
+  #clock { left: 34px; font-size: 46px }
+  #films button, #films button[value="nautilus"] { left: 160px; right: auto }
+  article button { position: static; margin-top: 12px }
+  #stage:has(article.on) #clock { visibility: visible }
 }
 @media (prefers-reduced-motion: reduce) { section, article, body, #watch, #box span, #films video, #films span { transition: none } }
