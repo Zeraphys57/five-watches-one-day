@@ -72,7 +72,7 @@ function present(hours) {
 }
 // The Nautilus turns over at an hour of its own; a visitor who opens the page around then sees it later or earlier, and the front first.
 const move = here >= 7.1 && here < 8.4 ? 1.3 : here >= 8.4 && here < 10.6 ? -2.2 : 0, over = WATCHES[0].turns = WATCHES[0].turns.map((t) => t.map((h) => h + move))
-const PACE = [...ROUND.map((w) => [w.from - 1, w.from, 105]), [...over[0], 110], [over[0][1], over[1][0], 78], [...over[1], 110], [13, 20, 56], [21, 24.4, 42]]      // from, to, hundredths of a screen for an hour; otherwise 30
+const PACE = [...ROUND.map((w) => [w.from - 1, w.from, 105]), [...over[0], 110], [over[0][1], over[1][0], 78], [...over[1], 110], [13, 17, 56], [17, 20, 60], [21, 24.4, 42]]      // from, to, hundredths of a screen for an hour; otherwise 30
 const STEPS = 24 * 60, road = new Float64Array(STEPS + 1)
 for (let i = 0; i < STEPS; i++) {
   let v = 0
@@ -83,11 +83,22 @@ const LONG = road[STEPS], LATE = LONG + 45, CAME = LATE + 90, OVER = CAME + 78, 
 const way = (hours) => { const x = Math.min(STEPS, Math.max(0, hours * 60)), i = Math.min(STEPS - 1, Math.floor(x)); return road[i] + (road[i + 1] - road[i]) * (x - i) }
 function hours(at) { let lo = 0, hi = STEPS; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (road[m] <= at) lo = m; else hi = m } return Math.min(24, (lo + (at - road[lo]) / (road[hi] - road[lo])) / 60) }
 
+// A dial stands at cx, where the hand turns that wipes one watch over another. A watch whose dial is not its middle (the snake: w.aside mm) moves over
+// as soon as no other one is wiped in, until its middle stands there; in the box and on the way out of it, it stands so all the time.
+const wipes = [...changes.map((c) => [way(c.a), way(c.a + 1)]), [LATE, END]], clear = () => smooth(Math.min(...wipes.map(([a, b]) => Math.max(a - along, along - b))) / 30)
+let put = 1                                        // 0: moved back, for the menu's hand that opens another watch
+function middle(w) {
+  if (!w.aside) return cx
+  const k = pick.w === w ? 1 + (pick.k - 1) * smooth(pick.u - 1) : jump?.same === w ? 1 + (clear() - 1) * jump.s : clear()
+  return cx + w.aside * scale * k * smooth(put)
+}
+
 let along = 0, target = 0, shown = 0, before = '', travel = 1   // place on the road, where the visitor scrolled to, the hours that makes, and how far the page scrolls
 function scrolled() {
   const was = target
   target = Math.min(1, Math.max(0, scrollY / travel)) * END
   if (pick.to && Math.abs(target - pick.from) > 8) putBack()
+  if (wish && Math.abs(target - wish.from) > 8) wish = null
   if (Math.abs(target - was) > 0.05) for (const w of WATCHES) if (!held || held.w !== w) home(w)
   wake()
 }
@@ -170,12 +181,12 @@ function watch(c, w, t, at, zoom, close, dt) {
 }
 
 // ---- the box: every watch on its cushion, at the time of now. One that is taken out comes close, and then its minute hand goes round once and opens its own world.
-const pick = { w: null, u: 0, to: 0, from: 0, gap: null }     // u: 0 in the box, 1 close by, 2 out of it; gap: how far its hands were from the time now when it went in out of the day
+const pick = { w: null, u: 0, to: 0, from: 0, k: 1, gap: null }     // u: 0 in the box, 1 close by, 2 out of it; k: how far it was moved over (middle) and gap: how far its hands were from the time now, when it went in out of the day
 let closing = 0, lead = 0                          // how far the box has come in after the day; how near the last watch still is in it: 1 as in its own world, 0 on its cushion
 const sector = (c, x, y, from, part) => { c.beginPath(); c.moveTo(x, y); c.arc(x, y, W + H, (from - 90) * rad, (from - 90 + 360 * part) * rad); c.closePath(); c.clip() }
 function inBox(c, time, who, u, turned) {          // who: the watch that is near, by u
   const q = chest.watches[who.id], near = scale / q.unit, z = base.z * (near / base.z) ** smooth(u), k = (z - base.z) / (near - base.z)
-  const from = W / 2 - pan * base.z, x = from + (cx - q.at * near - from) * k, y = base.y + (cy - base.y) * k
+  const from = W / 2 - pan * base.z, x = from + (middle(who) - q.at * near - from) * k, y = base.y + (cy - base.y) * k
   lay(c, picture('kotak/utuh'), chest.whole, [x, y], z)
   if (u > 0) lay(c, picture(`kotak/${who.id}-${view}`), q[view], [x + q.at * z, y], z, Math.min(1, u * 4))
   for (const w of WATCHES) {
@@ -190,10 +201,11 @@ function inBox(c, time, who, u, turned) {          // who: the watch that is nea
 const lag = () => (pick.gap?.hour ?? 0) * smooth(pick.u - 1)
 function take(w) {
   if (pick.w || closing < 1 || lead) return
-  Object.assign(pick, { w, u: 0, to: 2, from: target, gap: null }); w.own = w.angle = 0; w.glide = null
+  wish = null; Object.assign(pick, { w, u: 0, to: 2, from: target, k: 1, gap: null }); w.own = w.angle = 0; w.glide = null
   w.side.want(1); wake()
 }
 function putBack() {
+  wish = null
   if (!pick.to) return
   if (stuck) button.click()
   pick.to = 0; pick.focus = document.activeElement === canvas || cards.some((a) => a.contains(document.activeElement))
@@ -204,7 +216,7 @@ function moves(dt) {                               // true while a watch is on i
   if (!pick.w || pick.u === pick.to || jump) return pan !== slide
   if (!pick.to && pick.u === 2 && (pick.w.glide || !picture('kotak/utuh') || !picture(`kotak/${pick.w.id}-${view}`))) return true      // it faces the front first, or two of it are seen at once
   const there = picture(`${pick.w.id}/${view}`) && picture(`${pick.w.id}/jarum`), out = pick.to > pick.u, by = calm.matches ? 2 : dt / (pick.u < 1 || !out && pick.u === 1 ? 1.05 : 0.85)
-  pick.u = out ? Math.min(there ? 2 : 1, pick.u + by) : Math.max(0, pick.u - by)      // not before its own world is there
+  pick.u = out ? Math.min(there ? pick.to : 1, pick.u + by) : Math.max(pick.to, pick.u - by)      // not before its own world is there
   if (pick.u === 2) { pick.w.side.want(lite ? 1 : 2); canvas.focus({ preventScroll: true }) }
   if (pick.u === 0) { if (pick.focus && closing === 1) slots.find((b) => b.value === pick.w.id).focus({ preventScroll: true }); pick.w = null }
   return true
@@ -220,12 +232,12 @@ function sill() {                                  // on a wide screen it fills 
   const tile = Math.min(hours - foot - 2 * gap, H / dpr * 0.46)
   day.classList.toggle('tight', tile < 90); day.style.setProperty('--tile', `${tile}px`); day.style.setProperty('--sill', `${H / dpr - hours + gap}px`)
 }
-function reveal(shows) {                           // shows: id -> [from, part] of the clock face round the hands, in which it is seen
+function reveal(shows, hub) {                      // shows: id -> [from, part] of the clock face round the hands, in which it is seen; hub: where those stand
   for (const [id, b] of films) {
     const [from, part] = shows[id] ?? [0, 0], v = b.firstElementChild, on = part > 1e-4
     b.style.visibility = on ? 'visible' : ''
     if (on && part < 1) {
-      const n = Math.ceil(part * 8), far = (W + H) / dpr, x = cx / dpr - b.offsetLeft, y = cy / dpr - b.offsetTop, ray = (k) => { const a = (from + 360 * part * k / n - 90) * rad; return `${x + far * Math.cos(a)}px ${y + far * Math.sin(a)}px` }
+      const n = Math.ceil(part * 8), far = (W + H) / dpr, x = hub / dpr - b.offsetLeft, y = cy / dpr - b.offsetTop, ray = (k) => { const a = (from + 360 * part * k / n - 90) * rad; return `${x + far * Math.cos(a)}px ${y + far * Math.sin(a)}px` }
       b.style.clipPath = `polygon(${x}px ${y}px, ${Array.from({ length: n + 1 }, (_, k) => ray(k)).join(', ')})`
     } else b.style.clipPath = ''
     if (on && !cinema.open && !quiet() && !small()) { if (!v.src) v.src = `aset/film/${id}-kecil.mp4`; if (v.paused) v.play().catch(() => {}) } else if (!v.paused) v.pause()
@@ -235,19 +247,33 @@ const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-dig
 
 // ---- the menu: no way is travelled. The minute hand of the picture that is there goes round once, fast, opens the place that was asked for and stops at its time.
 let jump = null                                    // old: that picture; from: where its minute hand stood; w: the watch in it, if its face is seen; name, film: what the page showed; t, s: 0..1
-function leap(to) {
+let wish = null                                    // to: what the menu asked for; w: the watch to go to in the box before it opens there; from: where the page was
+function granted() {                               // on the way there. Out of the box: along it to that watch, close to it, and then its hand opens the day
+  if (!wish || jump) return
+  const { w, to } = wish, here = pick.u > 1 ? pick.w : scene().w
+  if (!w) { if (!put || !here.aside || to === END) { wish = null; leap(to) } return }
+  if (lead && !pick.w) {                           // the last watch is still close by: it goes back like one that was taken near
+    Object.assign(pick, { w: here, u: lead, to: 0, focus: false, k: 1, gap: null })
+    wish.from = END; scrollTo({ top: travel, behavior: 'instant' }); scrolled(); along = target
+  } else if (!pick.w) {
+    slide = Math.min(room, Math.max(-room, chest.watches[w.id].mid))
+    if (Math.abs(slide - pan) < 4) Object.assign(pick, { w, u: 0, to: 1, from: target, focus: false, k: 1, gap: null })
+  } else if (pick.w !== w) pick.to = 0
+  else if (pick.u === 1) { wish = null; leap(to, w) } else pick.to = 1
+}
+function leap(to, same = null) {                    // same: the watch that is seen before and after
   if (Math.abs(to - along) < 1 && !pick.w) return
-  if (stuck) button.click()
   const there = () => scrollTo({ top: to / END * travel, behavior: 'instant' })
   if (to === END && closing === 1 && !pick.w) return there()      // it is there already, close by
   const at = scene(), into = to === END && !closing && !at.next && !pick.w && !jump ? at.w : null, near = to === END ? into ?? (at.part > 0.5 ? at.next : at.w) : null      // near: the watch from which the box is seen first; while two of them share the screen the hand opens it
   if (!into && !calm.matches && canvas.classList.contains('ready')) {
     const old = document.createElement('canvas'), top = pick.u > 1 ? pick.w : closing ? null : scene().w, d = new Date(Date.now() + (pick.w || closing ? 0 : shown) * HOUR)
     old.width = W; old.height = H; old.getContext('2d').drawImage(canvas, 0, 0)
-    jump = { old, from: (d.getMinutes() * 6 + d.getSeconds() / 10) % 360, w: top && flat(top) && Math.round(top.angle / 180) % 2 === 0 ? top : null, name: document.body.dataset.watch, film: [...films].find(([, b]) => b.style.visibility)?.[0], t: 0, s: 0 }
+    if (!same) put = 0
+    jump = { old, same, from: (d.getMinutes() * 6 + d.getSeconds() / 10) % 360, w: top && flat(top) && Math.round(top.angle / 180) % 2 === 0 ? top : null, name: document.body.dataset.watch, film: [...films].find(([, b]) => b.style.visibility)?.[0], t: 0, s: 0 }
   }
   for (const w of WATCHES) { w.own = w === into ? w.angle : 0; w.glide = null }
-  Object.assign(pick, { w: near, u: into ? 2 : near ? 1 : 0, to: 0, focus: false, gap: into && { minute: ((shown % 1) + 1) % 1 * 360, hour: ((shown * 30 + 540) % 360 + 360) % 360 - 180 } })
+  Object.assign(pick, { w: near, u: into ? 2 : near ? 1 : 0, to: 0, focus: false, k: into ? clear() : 1, gap: into && { minute: ((shown % 1) + 1) % 1 * 360, hour: ((shown * 30 + 540) % 360 + 360) % 360 - 180 } })
   if (near) { pan = slide = Math.min(room, Math.max(-room, chest.watches[near.id].mid)); spread(); home(near) }      // to the box: the watch that is there goes in, seen from close by, and then all of them are
   there(); scrolled(); along = target; pick.from = target; wake()
 }
@@ -267,14 +293,14 @@ function draw(force, dt = 0.016) {
   const now = Date.now(), d = new Date(now + shown * HOUR), { w, next, part, late } = scene(), beat = (v) => Math.floor(now / 1000 * v.beats) / v.beats % 60
   const clock = (d) => { const m = d.getHours() * 60 + d.getMinutes() + (d.getSeconds() + d.getMilliseconds() / 1000) / 60; return (v) => ({ hour: m / 2 % 360, minute: m * 6 % 360, second: beat(v) * 6, chrono: 0, date: d.getDate(), month: d.getMonth() + 1 }) }
   const time = clock(d), real = clock(new Date(now)), coming = !closing && next && picture(`${next.id}/${view}`) && picture(`${next.id}/jarum`) ? next : null, out = pick.u > 1 ? pick.w : null, top = out ?? w
-  const mark = [time(w).minute.toFixed(1), shown.toFixed(4), ...(closing ? WATCHES : coming ? [w, coming] : [w]).map(beat), part.toFixed(4), jump?.s, lens.x | 0, lens.y | 0, lens.size.toFixed(3), top.angle.toFixed(2), top.still.toFixed(2), top.swing.toFixed(2), closing.toFixed(4), lead.toFixed(4), pick.u.toFixed(3), pan.toFixed(2)].join(' ')
+  const mark = [time(w).minute.toFixed(1), shown.toFixed(4), ...(closing ? WATCHES : coming ? [w, coming] : [w]).map(beat), part.toFixed(4), jump?.s, put.toFixed(3), lens.x | 0, lens.y | 0, lens.size.toFixed(3), top.angle.toFixed(2), top.still.toFixed(2), top.swing.toFixed(2), closing.toFixed(4), lead.toFixed(4), pick.u.toFixed(3), pan.toFixed(2)].join(' ')
   if (!force && mark === before) return
   if (!closing && !jump && canvas.classList.contains('ready') && !(picture(`${w.id}/${view}`) && picture(`${w.id}/jarum`))) return      // on a slow line: the watch before it stays, with its own words, until this one is there
   before = mark
   const shows = {}
   const long = jump && 360 + ((closing === 1 ? real : time)(w).minute - jump.from + 720) % 360, edge = jump && Math.min(360, long * jump.s)
   const sweep = 360 * smooth(closing), start = late ? time(w).minute : 0, passed = coming ? late ? 360 * part : time(w).minute : 0, more = jump ? long * (jump.s - 1) : late && coming ? passed : 0      // where the hand that wipes began, how far it is, and how much of that is not the time
-  if (closing < 1) { const t = time(w); shows[w.id] = coming ? [start + passed, 1 - passed / 360] : [t.minute + sweep, 1 - sweep / 360]; t.minute += sweep + more; watch(ctx, w, t, [cx, cy], scale, false, dt) }
+  if (closing < 1) { const t = time(w); shows[w.id] = coming ? [start + passed, 1 - passed / 360] : [t.minute + sweep, 1 - sweep / 360]; t.minute += sweep + more; watch(ctx, w, t, [middle(w), cy], scale, false, dt) }
   if (coming) {                                     // the minute hand wipes the next watch in
     const t = time(coming); t.minute += more
     ctx.save(); sector(ctx, cx, cy, start, passed / 360); shows[coming.id] = [start, passed / 360]
@@ -287,25 +313,25 @@ function draw(force, dt = 0.016) {
     if (pick.u < 2) inBox(ctx, real, pick.w ?? w, pick.w ? pick.u : lead, pick.w ? spin : sweep)
     if (out) {
       const t = real(out)
-      if (pick.u < 2) sector(ctx, cx, cy, t.minute, Math.min(1, spin / 360))
+      if (pick.u < 2) sector(ctx, middle(out), cy, t.minute, Math.min(1, spin / 360))
       shows[out.id] = [t.minute, Math.min(1, spin / 360)]; t.minute += spin; t.hour += lag()
-      watch(ctx, out, t, [cx, cy], scale, false, dt)
+      watch(ctx, out, t, [middle(out), cy], scale, false, dt)
     }
     ctx.restore()
   }
   if (jump) {
     const who = closing === 1 ? jump.w : w, fade = closing === 1 ? 1 - smooth(jump.s * 5 - 4) : 1
-    ctx.save(); if (edge) sector(ctx, cx, cy, jump.from + edge, 1 - edge / 360); ctx.drawImage(jump.old, 0, 0); ctx.restore()
-    if (who && jump.s) { ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.globalAlpha = fade; hands(ctx, who, { minute: jump.from + long * jump.s }, false, 0, ['minute']); ctx.restore() }
+    ctx.save(); if (edge) sector(ctx, middle(w), cy, jump.from + edge, 1 - edge / 360); ctx.drawImage(jump.old, 0, 0); ctx.restore()
+    if (who && jump.s) { ctx.save(); ctx.translate(middle(w), cy); ctx.scale(scale, scale); ctx.globalAlpha = fade; hands(ctx, who, { minute: jump.from + long * jump.s }, false, 0, ['minute']); ctx.restore() }
     for (const id in shows) shows[id] = [jump.from, edge / 360]
     if (jump.film) shows[jump.film] = shows[jump.film] ? [0, 1] : [jump.from + edge, 1 - edge / 360]
   }
-  reveal(shows)
+  reveal(shows, middle(jump ? w : top))
   if (picture(`${w.id}/${view}`)) canvas.classList.add('ready')
   if (lens.size > 0.01) {
     const r = Math.min(W * 0.36, H * 0.23) * lens.size, zoom = 3.2, { x, y } = lens
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip()
-    watch(ctx, top, (out ? real : time)(top), [x + (cx - x) * zoom, y + (cy - y) * zoom], scale * zoom, true, dt)
+    watch(ctx, top, (out ? real : time)(top), [x + (middle(top) - x) * zoom, y + (cy - y) * zoom], scale * zoom, true, dt)
     ctx.restore()
     ctx.beginPath(); ctx.arc(x, y, r + 5 * dpr, 0, 7); ctx.lineWidth = 11 * dpr; ctx.strokeStyle = top.ring; ctx.stroke()
   }
@@ -368,8 +394,11 @@ function tick(now) {
   shown = hours(along); closing = Math.min(1, Math.max(0, (along - SHUT) / (FULL - SHUT)))
   lead = closing && Math.min(1, Math.max(0, (OUT - along) / (OUT - FULL))); if (calm.matches) lead = Math.round(lead)
   if (lead) slide = Math.min(room, Math.max(-room, chest.watches[scene().w.id].mid))      // a narrow screen comes to rest at this watch
-  let busy = moves(dt)
+  granted()
+  let busy = moves(dt) || !!wish
   if (leaping(dt)) busy = true
+  const back = jump ? !jump.same : wish && !wish.w
+  if (put !== (back ? 0 : 1)) { put = Math.min(1, Math.max(0, put + (calm.matches ? 1 : dt / (back ? 0.4 : 0.9)) * (back ? -1 : 1))); busy = true }
   const { w, next } = pick.w ? { w: pick.w } : scene()
   for (const v of WATCHES) if (step(v, dt, v === w)) busy = true
   const to = lens.on ? 1 : 0
@@ -438,7 +467,7 @@ canvas.addEventListener('keydown', (e) => {
 button.addEventListener('click', () => {
   const { w } = current()
   stuck = !stuck
-  if (stuck) { lens.x = cx; lens.y = cy - 9.5 * scale; if (!flat(w)) release(w, 0, Math.round(w.angle / 180) * 180) }
+  if (stuck) { lens.x = middle(current().w); lens.y = cy - 9.5 * scale; if (!flat(w)) release(w, 0, Math.round(w.angle / 180) * 180) }
   hold(stuck)
 })
 button.addEventListener('keydown', (e) => {
@@ -451,7 +480,7 @@ for (const b of slots) {
   b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { slide = Math.min(room, Math.max(-room, chest.watches[b.value].mid)); wake() } })
 }
 let drag = null                                    // a narrow screen: along the box with the finger, and it stops at a cushion
-shelf.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX, from: pan, moved: false, trail: [] } })
+shelf.addEventListener('pointerdown', (e) => { wish = null; drag = { id: e.pointerId, x: e.clientX, from: pan, moved: false, trail: [] } })
 shelf.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id || drag.up || room < 20) return
   const by = e.clientX - drag.x
@@ -467,11 +496,15 @@ for (const k of ['pointerup', 'pointercancel']) shelf.addEventListener(k, (e) =>
 })
 for (const a of cards) a.querySelector('button').addEventListener('click', putBack)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !stuck && !cinema.open) putBack() })
-for (const b of nav) b.addEventListener('pointerenter', () => { for (const p of b.value === 'box' ? ['kotak/utuh', `kotak/${scene().w.id}-${view}`] : [`${b.value}/${view}`, `${b.value}/jarum`]) picture(p) })      // ready before the click
+for (const b of nav) b.addEventListener('pointerenter', () => { for (const p of b.value === 'box' ? ['kotak/utuh', `kotak/${scene().w.id}-${view}`] : [`${b.value}/${view}`, `${b.value}/jarum`, ...(closing ? [`kotak/${b.value}-${view}`] : [])]) picture(p) })      // ready before the click
 for (const b of nav) b.addEventListener('click', () => {      // to the opening, to the first text about that watch, or to the box
+  wish = null
   if (b.value === 'box' && pick.w) return putBack()
+  if (stuck) button.click()
   const c = changes.find((c) => c.w.id === b.value), own = (p) => { const h = hours(p.at), at = present(h); return !p.gone && h > c.a + 1 && p.at < LONG && at.w === c.w && !at.next }
-  leap(b.value === 'box' ? END : b.value === LAST?.id ? CAME + 40 : first.id === b.value ? 0 : c ? parts.find(own)?.at ?? way(c.a + 1.02) : LONG)
+  const to = b.value === 'box' ? END : b.value === LAST?.id ? CAME + 40 : first.id === b.value ? 0 : c ? parts.find(own)?.at ?? way(c.a + 1.02) : LONG
+  if (Math.abs(to - target) < 1 && !pick.w && !jump) return
+  wish = { to, w: to !== END && closing === 1 && !jump && pick.to !== 2 ? WATCHES.find((w) => w.id === b.value) : null, from: target }; wake()
 })
 
 const change = (f) => document.startViewTransition && !calm.matches ? document.startViewTransition(f) : f()
